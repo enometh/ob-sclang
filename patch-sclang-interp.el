@@ -80,4 +80,18 @@ literal string."
   (sclang-command-process-filter--read-invalid-read-syntax $s)
   (setq $s "(evalSCLang ((1 2 3 4) ok 3) nil)"))
 
+
+;;; ----------------------------------------------------------------------
+;;;
+;;;
+;;;
+
+;; needed when using sclang-minor-mode in org-mode buffers, since
+;; org sets `beginning-of-defun-function' which messes up
+;; sclang C-M-x and C-c C-c
+(define-advice sclang-defun-at-point (:around (orig-fn) override-minor-mode)
+  (let ((beginning-of-defun-function 'sclang-beginning-of-defun))
+    (funcall orig-fn)))
+
+
 (provide 'patch-sclang-interp)
