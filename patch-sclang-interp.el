@@ -94,4 +94,45 @@ literal string."
     (funcall orig-fn)))
 
 
+
+;;; ----------------------------------------------------------------------
+;;;
+;;;
+;;;
+
+;; with pipewire-jack disconnecting or connecting the headphones
+;; leaves scysnth without any connected audio.  we can use pw-link to
+;; reconnect the scsynth client's audio endpoints to the default
+;; pipewire sources and sinks. This code used the pw-link manpage from
+;; pipewire 1.4.11.
+(defun sclang-relink-pipewire-get-endpoints ()
+  (append
+   (cl-loop for a in (string-split (shell-command-to-string "pw-link -o -l SuperCollider '' | grep SuperCollider"))
+	    for b in (cl-loop with s = (string-trim (shell-command-to-string "pactl get-default-sink"))
+			      for i in '("playback_FL" "playback_FR")
+			      collect (concat s ":" i))
+	    collect (list "pw-link" a b))
+   (cl-loop for a in (string-split (shell-command-to-string "pw-link -i -l '' SuperCollider | grep SuperCollider"))
+	    for b in (cl-loop with s = (string-trim (shell-command-to-string "pactl get-default-source"))
+			      for i in '("capture_FL" "capture_FR")
+			      collect (concat s ":" i))
+	    collect (list "pw-link" b a))))
+
+(defun sclang-relink-pipewire (&optional arg)
+  "Pop up a buffer with a list of shell commands that reconfigure
+SuperCollider audio outputs and inputs by connecting them to the
+default pipewire sources and sinks.  With a prefix argument the
+commands are executed in the inferior shell.  Otherise the commands
+are left in an org-babel shell fragment that the user can evaluate."
+  (interactive "P")
+  (with-output-to-temp-buffer "*pw-relink*"
+    (with-current-buffer "*pw-relink*"
+      (unless arg (insert "#+begin_src sh\n"))
+      (cl-loop for cmd in (sclang-relink-pipewire-get-endpoints)
+	       do (insert (mapconcat 'identity cmd " ") "\n"))
+      (if arg
+	  (shell-command-on-region (point-min) (point-max) shell-file-name)
+	(insert "#+end_src\n")
+	(org-mode)))))
+
 (provide 'patch-sclang-interp)
